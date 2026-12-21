@@ -108,12 +108,24 @@ Write 120-200 words that:
 1. State the estimated risk as a whole-number percentage and compare it with the 15% average
    in the data.
 2. Explain the main factors listed below in plain words (use only these; do not invent others).
-3. Mention any assumed values listed below.
+   Each factor compares THIS patient with an AVERAGE patient in the data. Keep that framing,
+   for example "she has fewer positive lymph nodes than the average patient, which lowers her
+   estimate". Never say that a factor such as having positive lymph nodes lowers risk in general.
+3. Mention any assumed values exactly as listed below. A stage worked out from another value is
+   not the same as a value filled in with the most common one.
 4. End with a short caveat: this is an educational tool based on historical data, not medical
    advice, and it cannot account for treatment or many personal factors; a care team can give
    a real assessment.
 Do not give any number that is not provided below.
 """
+
+
+FEATURE_SOURCE = {
+    "Age": "age", "Tumor Size": "tumor_size_mm", "Regional Node Examined": "nodes_examined",
+    "Regional Node Positive": "nodes_positive", "T Stage": "t_stage", "N Stage": "n_stage",
+    "Grade": "grade", "A Stage": "a_stage", "Estrogen Status": "estrogen_status",
+    "Progesterone Status": "progesterone_status",
+}
 
 
 # ---------- setup ----------
@@ -207,10 +219,10 @@ def fill_stages(patient: dict) -> tuple[dict, list[str]]:
     size, nodes = patient.get("tumor_size_mm"), patient.get("nodes_positive")
     if patient.get("t_stage") is None and size is not None:
         patient["t_stage"] = "T1" if size <= 20 else "T2" if size <= 50 else "T3"
-        notes.append(f"T stage taken as {patient['t_stage']} from the tumor size")
+        notes.append(f"T stage worked out from the tumor size: {patient['t_stage']}")
     if patient.get("n_stage") is None and nodes is not None and nodes >= 1:
         patient["n_stage"] = "N1" if nodes <= 3 else "N2" if nodes <= 9 else "N3"
-        notes.append(f"N stage taken as {patient['n_stage']} from the number of positive nodes")
+        notes.append(f"N stage worked out from the number of positive nodes: {patient['n_stage']}")
     return patient, notes
 
 
@@ -220,6 +232,8 @@ def check_patient(patient: dict) -> tuple[list[str], list[str]]:
     problems = []
     for field, (low, high) in RANGES.items():
         value = patient.get(field)
+        if field == "nodes_positive" and value == 0:
+            continue  # covered by the clearer node-negative message below
         if value is not None and not low <= value <= high:
             problems.append(f"{LABELS[field]} of {value:g} is outside the range the model learned from ({low}–{high})")
     if patient.get("nodes_positive") == 0 or patient.get("n_stage") == "N0":
@@ -262,28 +276,42 @@ def predict_risk(ml_model, patient: dict) -> float:
 
 
 def key_factors(ml_model, patient: dict, top: int = 3) -> list[str]:
-    """For logistic regression: which known clinical values push this patient's risk up or down
-    the most, compared with an average patient in the data."""
+    """For logistic regression: which of this patient's known clinical values push her estimate
+    up or down the most, compared with an AVERAGE patient in the data. Each line says how her
+    value compares with that average, so the explanation can't suggest that (for example)
+    having positive lymph nodes lowers risk in general."""
     clf = ml_model.named_steps["model"]
     if not hasattr(clf, "coef_"):
         return []
-    x = ml_model.named_steps["preprocess"].transform(to_model_row(patient))[0]
-    effects = dict(zip(NUMERIC_FEATURES, clf.coef_[0][: len(NUMERIC_FEATURES)] * x[: len(NUMERIC_FEATURES)]))
-    names = {
-        "Age": "age", "Tumor Size": "tumor size", "Regional Node Examined": "nodes examined",
-        "Regional Node Positive": "positive lymph nodes", "T Stage": "T stage", "N Stage": "N stage",
-        "Grade": "grade", "A Stage": "distant spread", "Estrogen Status": "estrogen receptor status",
-        "Progesterone Status": "progesterone receptor status",
-    }
-    source = {
-        "Age": "age", "Tumor Size": "tumor_size_mm", "Regional Node Examined": "nodes_examined",
-        "Regional Node Positive": "nodes_positive", "T Stage": "t_stage", "N Stage": "n_stage",
-        "Grade": "grade", "A Stage": "a_stage", "Estrogen Status": "estrogen_status",
-        "Progesterone Status": "progesterone_status",
-    }
-    given = {f: e for f, e in effects.items() if patient.get(source[f]) is not None}
-    ranked = sorted(given.items(), key=lambda item: abs(item[1]), reverse=True)[:top]
-    return [f"{names[f]} {'raises' if e > 0 else 'lowers'} the estimate" for f, e in ranked]
+    preprocess = ml_model.named_steps["preprocess"]
+    n = len(NUMERIC_FEATURES)
+    x = preprocess.transform(to_model_row(patient))[0][:n]
+    averages = preprocess.named_transformers_["num"].named_steps["scale"].mean_
+    effects = clf.coef_[0][:n] * x
+
+    lines = []
+    for i in sorted(range(n), key=lambda i: abs(effects[i]), reverse=True):
+        feature = NUMERIC_FEATURES[i]
+        key = FEATURE_SOURCE[feature]
+        value = patient.get(key)
+        if value is None:
+            continue
+        if feature in ("Age", "Tumor Size", "Regional Node Examined", "Regional Node Positive"):
+            unit = " mm" if feature == "Tumor Size" else ""
+            relation = "higher" if x[i] > 0 else "lower"
+            desc = (f"{LABELS[key]}: {value:g}{unit}, {relation} than the average of "
+                    f"{averages[i]:.0f}{unit} in the data")
+        elif feature in ("T Stage", "N Stage", "Grade"):
+            shown = f"grade {value:g}" if feature == "Grade" else value
+            relation = "more advanced" if x[i] > 0 else "less advanced"
+            desc = f"{LABELS[key]}: {shown}, {relation} than the average patient in the data"
+        else:
+            desc = f"{LABELS[key]}: {value}"
+        direction = "raises" if effects[i] > 0 else "lowers"
+        lines.append(f"{desc}. Compared with an average patient, this {direction} her estimate")
+        if len(lines) == top:
+            break
+    return lines
 
 
 # ---------- step 4: explain ----------
@@ -357,7 +385,7 @@ def handle_message(text: str, client, model_name: str, ml_model, known: dict | N
 
     risk = predict_risk(ml_model, patient)
     optional = [f for f in FIELDS if f not in REQUIRED and f not in ("t_stage", "n_stage")]
-    assumed = [f"{LABELS[f]} not given, so the model used the most typical value"
+    assumed = [f"{LABELS[f]} not given, so the model filled in the most common value in the data"
                for f in optional if patient.get(f) is None]
     reply = explain(client, model_name, risk, key_factors(ml_model, patient), stage_notes + assumed)
     return {"status": "prediction", "patient": patient, "risk": risk, "reply": reply}
