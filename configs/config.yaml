@@ -59,3 +59,9 @@ experiments:
       max_depth: 4
       subsample: 0.8
       random_state: 42
+
+
+# LLM the app uses to read questions and write answers.
+llm:
+  base_url: https://api.groq.com/openai/v1
+  model: openai/gpt-oss-120b
