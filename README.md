@@ -169,7 +169,6 @@ Six configurations across three algorithms. Models are **chosen by 5-fold cross-
 - Model the outcome properly with survival analysis (for example a Cox proportional hazards model), using `Survival Months` as follow-up time instead of discarding it.
 - Add a calibration plot and test probability calibration across risk groups, not just on average.
 - Build a larger evaluation set of real-world phrasings to measure how accurately the LLM extracts details.
-- Deploy the app publicly (for example on Streamlit Community Cloud) with rate limiting.
 
 ---
 
