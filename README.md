@@ -161,11 +161,9 @@ Six configurations across three algorithms. Models are **chosen by 5-fold cross-
 
 ## Reflection
 
-*(Draft: edit into your own words.)*
+**What I learned.** How the pieces of an ML system connect: DVC versions the data and the model, MLflow records every experiment so that choosing a model is easy, pytest turns my assumptions into checks that run every time, and Docker makes sure the app run the same everywhere. The biggest lesson from the LLM part was to decide what the LLM should and shouldn't do. It's good at turning messy text into structured data and numbers into clear explanations, but the prediction and the safety checks belong in deterministic code, where they're reliable and testable. On the modelling side, I learned that balancing classes doesn't make a model better at ranking risk. It only moves the cutoff, and it can make the probabilities misleading, which matters when users see a percentage.
 
-**What I learned.** How the pieces of an ML system connect: DVC versions the data and the model, MLflow records every experiment so that choosing a model is a query rather than a memory, pytest turns my assumptions into checks that run every time, and Docker makes the app run the same everywhere. The biggest lesson from the LLM part was to decide what the LLM should and shouldn't do. It's good at turning messy text into structured data and numbers into clear explanations, but the prediction and the safety checks belong in plain code, where they're reliable and testable. On the modelling side, I learned that balancing classes doesn't make a model better at ranking risk. It only moves the cutoff, and it can make the probabilities misleading, which matters when users see a percentage.
-
-**What was challenging.** Choosing what the outcome really means: the data looks like a yes/no problem, but follow-up times differ, so it's really survival analysis. Spotting leakage (`Survival Months`) and duplicate columns before they distorted results. Practical setup issues: a duplicate Python environment that didn't have my packages, and finding an LLM provider with a free API key.
+**What was challenging.** Choosing what the outcome really means: the data looks like a yes/no problem, but follow-up times differ, so it's really survival analysis. Spotting leakage (`Survival Months`) and duplicate columns before they distorted results. Practical setup issues: a duplicate Python environment that didn't have my packages, and finding an LLM provider with a free API key to replace Nebius, because I've paid Triplten's parent company enough money already.
 
 **What I'd improve with more time.**
 - Model the outcome properly with survival analysis (for example a Cox proportional hazards model), using `Survival Months` as follow-up time instead of discarding it.
@@ -177,9 +175,7 @@ Six configurations across three algorithms. Models are **chosen by 5-fold cross-
 
 ## Demo
 
-*(Add the link to your recording here.)*
-
-The demo shows a full description getting an estimate, a partial description followed by a follow-up question, an unknown required detail, a patient outside the training data, and an off-topic question.
+The demo shows a full description getting an estimate, a partial description followed by a follow-up question, an unknown required detail, and a patient outside the training data.
 
 ---
 
