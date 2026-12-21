@@ -1,0 +1,17 @@
+{
+  "run_id": "5cd44f0215814156974e8aabb6aa2645",
+  "run_name": "logreg_baseline",
+  "model_type": "logistic_regression",
+  "metrics": {
+    "test_f1": 0.2484,
+    "cv_f1": 0.2504,
+    "test_precision": 0.6333,
+    "test_roc_auc": 0.7252,
+    "cv_roc_auc": 0.7499,
+    "cv_precision": 0.6177,
+    "test_recall": 0.1545,
+    "cv_accuracy": 0.8555,
+    "cv_recall": 0.1582,
+    "test_accuracy": 0.8571
+  }
+}

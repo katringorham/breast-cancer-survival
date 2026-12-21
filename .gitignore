@@ -224,3 +224,4 @@ __marimo__/
 
 mlflow.db
 mlruns/
+/models
